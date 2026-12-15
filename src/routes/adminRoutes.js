@@ -1,0 +1,33 @@
+const express = require("express");
+const router = express.Router();
+const c = require("../controllers/adminController");
+const { authenticate, authorize } = require("../middlewares/auth");
+
+router.use(authenticate, authorize("Admin"));
+router.get("/dashboard", c.dashboard);
+router.get("/users", c.users);
+router.post("/users", c.createUser);
+router.put("/users/:id", c.updateUser);
+router.put("/users/:id/password", c.resetUserPassword);
+router.delete("/users/:id", c.deleteUser);
+router.get("/racks", c.racks);
+router.post("/racks", c.upsertRack);
+router.put("/racks/:id", c.upsertRack);
+router.delete("/racks/:id", c.deleteRack);
+router.get("/groups", c.groups);
+router.post("/groups", c.upsertGroup);
+router.put("/groups/:id", c.upsertGroup);
+router.delete("/groups/:id", c.deleteGroup);
+router.get("/rentals/available-racks", c.availableRacks);
+router.get("/rentals", c.rentals);
+router.put("/rentals/:id/status", c.updateRental);
+router.get("/items", c.items);
+router.get("/items/pending", c.pendingItems);
+router.post("/items/:id/approve", c.approveItem);
+router.post("/items/:id/return", c.returnItem);
+router.get("/payouts", c.payouts);
+router.post("/payouts/:id/complete", c.completePayout);
+router.post("/payouts/:id/reject", c.rejectPayout);
+router.get("/report", c.report);
+
+module.exports = router;
