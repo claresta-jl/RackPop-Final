@@ -220,12 +220,47 @@ const pages={
  },
  report:async()=>{
   title.textContent="Laporan Toko";
-  const [d,stats]=await Promise.all([api("/admin/report"),summary()]);
-  content.innerHTML=stats+`<h3>Penjualan</h3>`+table(d.sales,[{key:"transaction_date",label:"Tanggal",render:r=>formatDate(r.transaction_date)},
-   {key:"payment_method",label:"Metode"},{key:"total_amount",label:"Total",render:r=>fmt.format(r.total_amount||0)},
-   {key:"commission_income",label:"Komisi",render:r=>fmt.format(r.commission_income||0)}])+`<h3>Slow Moving</h3>`+
-   table(d.slow_moving,[{key:"item_name",label:"Barang"},{key:"rack_code",label:"Rak"},
+  async function renderReport(filters){
+   const params=new URLSearchParams();
+   Object.entries(filters).forEach(([key,value])=>{if(value)params.set(key,value);});
+   const query=params.toString();
+   const d=await api(`/admin/report${query?`?${query}`:""}`);
+   const sales=d.sales||[];
+   const gross=sales.reduce((sum,row)=>sum+Number(row.gross_amount||0),0);
+   const commission=sales.reduce((sum,row)=>sum+Number(row.commission_income||0),0);
+   const tenantEarning=sales.reduce((sum,row)=>sum+Number(row.tenant_earning||0),0);
+   content.innerHTML=cards([
+    {label:"Total Omzet Kotor",value:fmt.format(gross)},
+    {label:"Total Komisi Toko",value:fmt.format(commission)},
+    {label:"Total Pendapatan Tenant",value:fmt.format(tenantEarning)}
+   ])+`<form id="adminSalesFilters" class="card form-inline report-filters">
+    <label>Tanggal Mulai<input type="date" name="from" value="${escapeHtml(filters.from)}"></label>
+    <label>Tanggal Akhir<input type="date" name="to" value="${escapeHtml(filters.to)}"></label>
+    <label>Tenant<select name="tenant_id"><option value="">Semua Tenant</option>
+     ${(d.tenants||[]).map(tenant=>`<option value="${tenant.tenant_id}" ${String(filters.tenant_id)===String(tenant.tenant_id)?"selected":""}>${escapeHtml(tenant.store_name||tenant.name)}</option>`).join("")}
+    </select></label>
+    <label>Pencarian<input type="search" name="search" maxlength="100" placeholder="Nama barang, kode rak, atau nomor transaksi" value="${escapeHtml(filters.search)}"></label>
+    <div class="report-filter-actions"><button class="btn-primary">Filter / Terapkan</button><button type="button" class="btn" id="resetAdminSalesFilters">Reset</button></div>
+   </form><h2>Penjualan</h2>`+table(sales,[{key:"transaction_id",label:"No. Transaksi",render:r=>`#${escapeHtml(r.transaction_id)}`},
+    {key:"transaction_date",label:"Tanggal",render:r=>formatDate(r.transaction_date)},
+    {key:"store_name",label:"Tenant"},{key:"rack_code",label:"Kode Rak"},{key:"item_name",label:"Barang"},
+    {key:"gross_amount",label:"Omzet Kotor",render:r=>fmt.format(r.gross_amount||0)},
+    {key:"commission_income",label:"Komisi Toko",render:r=>fmt.format(r.commission_income||0)},
+    {key:"tenant_earning",label:"Pendapatan Tenant",render:r=>fmt.format(r.tenant_earning||0)}],
+    "Tidak ada transaksi yang cocok dengan filter.")+`<h3>Slow Moving</h3>`+
+   table(d.slow_moving||[],[{key:"item_name",label:"Barang"},{key:"rack_code",label:"Rak"},
     {key:"base_price",label:"Harga",render:r=>fmt.format(r.base_price||0)},{key:"days_available",label:"Hari",render:r=>`${escapeHtml(r.days_available)} hari`}]);
+   const form=document.getElementById("adminSalesFilters");
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    const values=Object.fromEntries(new FormData(form));
+    try{await renderReport(values);}catch(error){toast(error.message,"error");}
+   };
+   document.getElementById("resetAdminSalesFilters").onclick=async()=>{
+    try{await renderReport({from:"",to:"",tenant_id:"",search:""});}catch(error){toast(error.message,"error");}
+   };
+  }
+  try{await renderReport({from:"",to:"",tenant_id:"",search:""});}catch(error){toast(error.message,"error");}
  },
  profile:async()=>{
   title.textContent="Profil";

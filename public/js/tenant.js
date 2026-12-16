@@ -236,10 +236,35 @@ const pages={
  },
  report:async()=>{
   title.textContent="Laporan Penjualan";
-  const [rows,dashboard]=await Promise.all([api("/tenant/report"),api("/tenant/dashboard")]);
-  content.innerHTML=renderSummary(dashboard)+table(rows,[{key:"transaction_date",label:"Tanggal",render:r=>formatDate(r.transaction_date)},{key:"item_name",label:"Barang"},
-   {key:"base_price",label:"Harga Dasar",render:r=>fmt.format(r.base_price||0)},{key:"selling_price",label:"Harga Jual",render:r=>fmt.format(r.selling_price||0)},
-   {key:"store_commission",label:"Komisi",render:r=>fmt.format(r.store_commission||0)},{key:"tenant_earning",label:"Pendapatan",render:r=>fmt.format(r.tenant_earning||0)}]);
+  async function renderReport(filters){
+   const params=new URLSearchParams();
+   Object.entries(filters).forEach(([key,value])=>{if(value)params.set(key,value);});
+   const query=params.toString();
+   const [rows,dashboard]=await Promise.all([
+    api(`/tenant/report${query?`?${query}`:""}`),api("/tenant/dashboard")
+   ]);
+   content.innerHTML=renderSummary(dashboard)+`<form id="tenantSalesFilters" class="card form-inline report-filters">
+    <label>Tanggal Mulai<input type="date" name="from" value="${escapeHtml(filters.from)}"></label>
+    <label>Tanggal Akhir<input type="date" name="to" value="${escapeHtml(filters.to)}"></label>
+    <label>Cari nama barang<input type="search" name="search" maxlength="100" placeholder="Nama barang terjual" value="${escapeHtml(filters.search)}"></label>
+    <div class="report-filter-actions"><button class="btn-primary">Filter / Terapkan</button><button type="button" class="btn" id="resetTenantSalesFilters">Reset</button></div>
+   </form>`+table(rows,[{key:"transaction_date",label:"Tanggal",render:r=>formatDate(r.transaction_date)},
+    {key:"transaction_id",label:"No. Transaksi",render:r=>`#${escapeHtml(r.transaction_id)}`},{key:"item_name",label:"Barang"},
+    {key:"rack_code",label:"Kode Rak"},{key:"base_price",label:"Harga Dasar",render:r=>fmt.format(r.base_price||0)},
+    {key:"selling_price",label:"Harga Jual",render:r=>fmt.format(r.selling_price||0)},
+    {key:"store_commission",label:"Komisi",render:r=>fmt.format(r.store_commission||0)},
+    {key:"tenant_earning",label:"Pendapatan",render:r=>fmt.format(r.tenant_earning||0)}],
+    "Tidak ada penjualan yang cocok dengan filter.");
+   const form=document.getElementById("tenantSalesFilters");
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    try{await renderReport(Object.fromEntries(new FormData(form)));}catch(error){toast(error.message,"error");}
+   };
+   document.getElementById("resetTenantSalesFilters").onclick=async()=>{
+    try{await renderReport({from:"",to:"",search:""});}catch(error){toast(error.message,"error");}
+   };
+  }
+  try{await renderReport({from:"",to:"",search:""});}catch(error){toast(error.message,"error");}
  },
  profile:async()=>{
   title.textContent="Update Profil";

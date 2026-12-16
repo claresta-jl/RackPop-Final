@@ -2,6 +2,7 @@ const repo = require("../repositories/adminRepository");
 const catalog = require("../repositories/catalogRepository");
 const adminService = require("../services/adminService");
 const rentalService = require("../services/rentalService");
+const { parseReportFilters } = require("../services/reportFilterService");
 const { AppError } = require("../models/Errors");
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
@@ -46,8 +47,13 @@ module.exports = {
   payouts: wrap(async (req,res) => send(res,await repo.payouts(req.query.status))),
   completePayout: wrap(async (req,res) => send(res,await repo.completePayout(id(req),req.user.user_id))),
   rejectPayout: wrap(async (req,res) => send(res,await repo.rejectPayout(id(req)))),
-  report: wrap(async (req,res) => send(res,{
-    sales: await repo.salesReport(req.query.from,req.query.to),
-    slow_moving: await catalog.slowMovingItems()
-  })),
+  report: wrap(async (req,res) => {
+    const filters = parseReportFilters(req.query, true);
+    const [sales,tenants,slowMoving] = await Promise.all([
+      repo.salesReport(filters.from,filters.to,filters.tenantId,filters.search),
+      repo.listTenants(),
+      catalog.slowMovingItems()
+    ]);
+    return send(res,{sales,tenants,slow_moving:slowMoving});
+  }),
 };

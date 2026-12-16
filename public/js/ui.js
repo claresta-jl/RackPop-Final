@@ -36,7 +36,7 @@ export function welcomeHeader(role,actions){
  const today=new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  return `<section class="welcome-card">
   <div class="welcome-copy">
-   <span class="welcome-brand" aria-hidden="true">RP</span>
+   <span class="welcome-brand"><img src="/images/logo.png" alt="Logo RackPop" style="width: 100%; height: 100%; object-fit: contain;"></span>
    <div><p class="welcome-eyebrow">Dashboard ${escapeHtml(role)}</p>
     <h1>Selamat datang, ${escapeHtml(identity||role)}!</h1>
     <p class="welcome-date">${escapeHtml(today)}</p>

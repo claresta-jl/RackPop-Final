@@ -281,23 +281,43 @@ async function rejectPayout(payoutId) {
   return { payout_id: payoutId, status: "Rejected" };
 }
 
-async function salesReport(from, to) {
+async function listTenants() {
+  const pool = await getPool();
+  return (await pool.request().query(`
+    SELECT t.tenant_id,t.store_name,u.name
+    FROM tbTenants t JOIN tbUsers u ON u.user_id=t.user_id
+    ORDER BY t.store_name,u.name
+  `)).recordset;
+}
+
+async function salesReport(from, to, tenantId, search) {
   const pool = await getPool();
   const request = pool.request()
-    .input("from_date", sql.DateTime, from ? new Date(from) : new Date("2000-01-01"))
-    .input("to_date", sql.DateTime, to ? new Date(`${to}T23:59:59`) : new Date("2099-12-31"));
+    .input("from_date", sql.Date, from ? new Date(`${from}T00:00:00.000Z`) : new Date("2000-01-01T00:00:00.000Z"))
+    .input("to_date", sql.Date, to ? new Date(`${to}T00:00:00.000Z`) : new Date("2099-12-31T00:00:00.000Z"))
+    .input("tenant_id", sql.Int, tenantId)
+    .input("search", sql.NVarChar(100), search || null);
   return (await request.query(`
-    SELECT st.transaction_id,st.transaction_date,st.payment_method,st.total_amount,
-           SUM(td.store_commission) AS commission_income,
-           SUM(td.tenant_earning) AS tenant_earning
-    FROM tbSalesTransactions st JOIN tbTransactionDetails td ON td.transaction_id=st.transaction_id
-    WHERE st.transaction_date BETWEEN @from_date AND @to_date
-    GROUP BY st.transaction_id,st.transaction_date,st.payment_method,st.total_amount
-    ORDER BY st.transaction_date DESC
+    SELECT st.transaction_id,st.transaction_date,st.payment_method,
+           t.tenant_id,t.store_name,i.item_name,r.rack_code,
+           td.selling_price AS gross_amount,td.store_commission AS commission_income,td.tenant_earning
+    FROM tbSalesTransactions st
+    JOIN tbTransactionDetails td ON td.transaction_id=st.transaction_id
+    JOIN tbItems i ON i.item_id=td.item_id
+    JOIN tbRackRentals rr ON rr.rental_id=i.rental_id
+    JOIN tbRacks r ON r.rack_id=rr.rack_id
+    JOIN tbTenants t ON t.tenant_id=rr.tenant_id
+    WHERE st.transaction_date>=@from_date
+      AND st.transaction_date<DATEADD(day,1,@to_date)
+      AND (@tenant_id IS NULL OR t.tenant_id=@tenant_id)
+      AND (@search IS NULL OR CHARINDEX(@search,i.item_name)>0
+        OR CHARINDEX(@search,r.rack_code)>0
+        OR CHARINDEX(@search,CONVERT(nvarchar(20),st.transaction_id))>0)
+    ORDER BY st.transaction_date DESC,st.transaction_id DESC
   `)).recordset;
 }
 
 module.exports = {
   dashboard,listUsers,userExists,createUser,updateUser,resetUserPassword,deleteUser,listRacks,upsertRack,deleteRack,listGroups,upsertGroup,deleteGroup,
-  updateRentalStatus,listRentals,listItems,pendingItems,approveItem,returnItem,payouts,completePayout,rejectPayout,salesReport,
+  updateRentalStatus,listRentals,listItems,pendingItems,approveItem,returnItem,payouts,completePayout,rejectPayout,listTenants,salesReport,
 };

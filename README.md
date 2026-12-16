@@ -77,9 +77,9 @@ Buka `http://localhost:3000`.
 - F3/F4: pengguna, rak, dan grup.
 - F5: sewa/monitoring rak dan pembatalan kontrak aktif oleh Admin atau Tenant.
 - F6-F8: barang titipan, approval, dan pengembalian.
-- F9-F10: POS dan riwayat struk thermal 80 mm.
+- F9-F10: POS dengan validasi uang tunai/kembalian dan riwayat struk thermal 80 mm.
 - F11-F12: dompet, payout, approval pencairan.
-- F13-F14: laporan Tenant dan toko.
+- F13-F14: laporan Tenant dan toko dengan filter tanggal dan pencarian; laporan toko juga dapat difilter per Tenant.
 
 ## Konsistensi
 

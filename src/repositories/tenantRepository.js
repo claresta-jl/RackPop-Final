@@ -238,22 +238,27 @@ async function requestPayout(userId, detailId) {
   return { tenant_id: tenantId, detail_id: detailId, status: "Pending" };
 }
 
-async function salesReport(userId, from, to) {
+async function salesReport(userId, from, to, search) {
   const tenantId = await getTenantId(userId);
   const pool = await getPool();
   return (await pool.request()
     .input("tenant_id", sql.Int, tenantId)
-    .input("from_date", sql.DateTime, from ? new Date(from) : new Date("2000-01-01"))
-    .input("to_date", sql.DateTime, to ? new Date(`${to}T23:59:59`) : new Date("2099-12-31"))
+    .input("from_date", sql.Date, from ? new Date(`${from}T00:00:00.000Z`) : new Date("2000-01-01T00:00:00.000Z"))
+    .input("to_date", sql.Date, to ? new Date(`${to}T00:00:00.000Z`) : new Date("2099-12-31T00:00:00.000Z"))
+    .input("search", sql.NVarChar(100), search || null)
     .query(`
-      SELECT st.transaction_date,i.item_name,i.member_name,td.selling_price,i.base_price,
-             td.store_commission,td.tenant_earning
+      SELECT st.transaction_id,st.transaction_date,i.item_name,i.member_name,r.rack_code,
+             td.selling_price,i.base_price,td.store_commission,td.tenant_earning
       FROM tbTransactionDetails td
       JOIN tbSalesTransactions st ON st.transaction_id=td.transaction_id
       JOIN tbItems i ON i.item_id=td.item_id
       JOIN tbRackRentals rr ON rr.rental_id=i.rental_id
-      WHERE rr.tenant_id=@tenant_id AND st.transaction_date BETWEEN @from_date AND @to_date
-      ORDER BY st.transaction_date DESC
+      JOIN tbRacks r ON r.rack_id=rr.rack_id
+      WHERE rr.tenant_id=@tenant_id
+        AND st.transaction_date>=@from_date
+        AND st.transaction_date<DATEADD(day,1,@to_date)
+        AND (@search IS NULL OR CHARINDEX(@search,i.item_name)>0)
+      ORDER BY st.transaction_date DESC,st.transaction_id DESC
     `)).recordset;
 }
 

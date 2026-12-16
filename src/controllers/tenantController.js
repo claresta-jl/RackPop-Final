@@ -2,6 +2,7 @@ const repo=require("../repositories/tenantRepository");
 const service=require("../services/tenantService");
 const rentalService=require("../services/rentalService");
 const catalog=require("../repositories/catalogRepository");
+const {parseReportFilters}=require("../services/reportFilterService");
 const {AppError}=require("../models/Errors");
 const wrap=(fn)=>(req,res,next)=>fn(req,res).catch(next);
 const tenantId=(req)=>repo.getTenantId(req.user.user_id);
@@ -47,5 +48,8 @@ module.exports={
  requestPayout:wrap(async(req,res)=>{
   res.status(201).json({success:true,data:await service.requestPayout(req.user.user_id,req.body.detail_id)});
  }),
- report:wrap(async(req,res)=>res.json({success:true,data:await repo.salesReport(req.user.user_id,req.query.from,req.query.to)})),
+ report:wrap(async(req,res)=>{
+  const filters=parseReportFilters(req.query);
+  res.json({success:true,data:await repo.salesReport(req.user.user_id,filters.from,filters.to,filters.search)});
+ }),
 };
