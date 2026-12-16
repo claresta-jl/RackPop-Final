@@ -1,5 +1,6 @@
 const repo=require("../repositories/tenantRepository");
 const service=require("../services/tenantService");
+const rentalService=require("../services/rentalService");
 const catalog=require("../repositories/catalogRepository");
 const {AppError}=require("../models/Errors");
 const wrap=(fn)=>(req,res,next)=>fn(req,res).catch(next);
@@ -22,6 +23,10 @@ module.exports={
  rentals:wrap(async(req,res)=>res.json({success:true,data:await repo.rentals(req.user.user_id)})),
  requestRental:wrap(async(req,res)=>{
   res.status(201).json({success:true,data:await service.requestRental(req.user.user_id,req.body)});
+ }),
+ cancelRental:wrap(async(req,res)=>{
+  const tenantId=await repo.getTenantId(req.user.user_id);
+  res.json({success:true,data:await rentalService.cancelRental(id(req),tenantId)});
  }),
  updateRental:wrap(async(req,res)=>res.json({success:true,data:await repo.updateRental(req.user.user_id,id(req),req.body)})),
  items:wrap(async(req,res)=>res.json({success:true,data:await repo.items(req.user.user_id)})),

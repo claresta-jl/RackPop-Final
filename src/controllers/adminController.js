@@ -1,6 +1,7 @@
 const repo = require("../repositories/adminRepository");
 const catalog = require("../repositories/catalogRepository");
 const adminService = require("../services/adminService");
+const rentalService = require("../services/rentalService");
 const { AppError } = require("../models/Errors");
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
@@ -8,6 +9,11 @@ async function send(res, data) { res.json({ success: true, data }); }
 function id(req) {
   const value = Number(req.params.id);
   if (!Number.isInteger(value) || value < 1) throw new AppError("ID tidak valid.");
+  return value;
+}
+function rentalId(req) {
+  const value = Number(req.params.rentalId);
+  if (!Number.isInteger(value) || value < 1) throw new AppError("ID sewa tidak valid.");
   return value;
 }
 
@@ -30,6 +36,7 @@ module.exports = {
   deleteGroup: wrap(async (req,res) => send(res,await repo.deleteGroup(id(req)))),
   activeRentals: wrap(async (req,res) => send(res,await catalog.activeRentals())),
   rentals: wrap(async (req,res) => send(res,await repo.listRentals())),
+  cancelRental: wrap(async (req,res) => send(res,await rentalService.cancelRental(rentalId(req)))),
   updateRental: wrap(async (req,res) => send(res,await repo.updateRentalStatus(id(req),req.body.status))),
   availableRacks: wrap(async (req,res) => send(res,await catalog.availableRacks())),
   pendingItems: wrap(async (req,res) => send(res,await repo.pendingItems())),

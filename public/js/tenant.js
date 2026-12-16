@@ -1,4 +1,5 @@
 import {api,toast} from "./api.js";
+import {statusBadge,welcomeHeader} from "./ui.js";
 
 const nav=document.getElementById("mainNav"),content=document.getElementById("content"),title=document.getElementById("pageTitle");
 const fmt=new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR"});
@@ -9,6 +10,15 @@ const formatDate=value=>{
  const date=new Date(value);
  return Number.isNaN(date.getTime())?"-":date.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"});
 };
+function daysRemaining(value){
+ if(!value)return null;
+ const end=new Date(value);
+ if(Number.isNaN(end.getTime()))return null;
+ const endDay=Date.UTC(end.getFullYear(),end.getMonth(),end.getDate());
+ const today=new Date();
+ const todayDay=Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+ return Math.ceil((endDay-todayDay)/86400000);
+}
 const dialog=document.createElement("dialog");
 dialog.className="edit-dialog";
 document.body.appendChild(dialog);
@@ -19,7 +29,7 @@ function table(rows,cols,empty="Tidak ada data."){
  if(!rows?.length)return `<div class="card empty-state">${escapeHtml(empty)}</div>`;
  return `<div class="table-wrap"><table><thead><tr>${cols.map(c=>`<th>${c.label}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${c.render?c.render(r):escapeHtml(r[c.key]??"")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
-function status(v){return `<span class="status ${escapeHtml(v)}">${escapeHtml(v)}</span>`}
+function status(v){return statusBadge(v)}
 function renderSummary(d){
  return cards([{label:"Sewa Aktif",value:d.active_rentals||0},{label:"Barang Available",value:d.available_items||0},
   {label:"Barang Terjual",value:d.sold_items||0},{label:"Saldo Aktif",value:fmt.format(d.total_balance||0)},
@@ -88,7 +98,41 @@ function pricePreview(form,rentals){
 const pages={
  dashboard:async()=>{
   title.textContent="Dashboard Tenant";
-  content.innerHTML=renderSummary(await api("/tenant/dashboard"));
+  const [dashboard,rentals,items]=await Promise.all([
+   api("/tenant/dashboard"),api("/tenant/rentals"),api("/tenant/items")
+  ]);
+  const activeRentals=rentals.filter(r=>r.status==="Active");
+  const recentItems=items.slice(0,5);
+  const rentalCards=activeRentals.map(r=>{
+   const days=daysRemaining(r.end_date);
+   const urgency=days==null||days>5?"safe":days<=0?"danger":"warning";
+   const remaining=days==null?"Tanggal akhir belum tersedia":days<=0?"Berakhir hari ini":`${days} hari lagi`;
+   return `<article class="rental-summary-card">
+    <div><span class="rental-rack-code">${escapeHtml(r.rack_code)}</span>${statusBadge(r.status)}</div>
+    <p>${escapeHtml(r.allowed_category||"Kategori umum")} · ${escapeHtml(r.zone_location||"-")}</p>
+    <div class="rental-days rental-days--${urgency}"><strong>${escapeHtml(remaining)}</strong><span>Kontrak berakhir ${formatDate(r.end_date)}</span></div>
+   </article>`;
+  }).join("");
+  content.innerHTML=welcomeHeader("Tenant",[
+   {label:"Tambah Barang Titipan",page:"items",action:"add-item"},
+   {label:"Tarik Saldo",page:"wallet"}
+  ])+renderSummary(dashboard)+`<div class="dashboard-grid">
+   <section class="dashboard-panel card"><div class="dashboard-panel-heading"><div><p class="panel-kicker">Kontrak aktif</p><h2>Ringkasan Rak Sewaan</h2></div><span class="panel-count">${activeRentals.length}</span></div>
+    ${rentalCards||`<div class="dashboard-empty"><span class="empty-icon">⌂</span><h3>Belum ada rak aktif</h3><p>Ajukan sewa rak untuk mulai menitipkan barang.</p><button class="btn-primary" type="button" data-dashboard-page="rentals">Sewa Rak Sekarang</button></div>`}
+   </section>
+   <section class="dashboard-panel card"><div class="dashboard-panel-heading"><div><p class="panel-kicker">Aktivitas terbaru</p><h2>Barang Titipan Terbaru</h2></div><span class="panel-count">${items.length}</span></div>
+    ${table(recentItems,[{key:"item_name",label:"Barang"},{key:"selling_price",label:"Harga",render:r=>fmt.format(r.selling_price||0)},
+     {key:"status",label:"Sisa Stok",render:r=>`${["Available","Active","Tersedia"].includes(r.status)?"1":"0"} pcs`},
+     {key:"status",label:"Status",render:r=>statusBadge(r.status,r.status==="Returned"||r.status==="Withdrawn"?"Ditarik":r.status==="Available"?"Tersedia":r.status)}],
+     "Belum ada barang titipan.")}
+   </section>
+  </div>`;
+  content.querySelectorAll("[data-dashboard-page]").forEach(button=>{
+   button.onclick=async()=>{
+    await load(button.dataset.dashboardPage);
+    if(button.dataset.dashboardAction==="add-item")document.getElementById("addItem")?.click();
+   };
+  });
  },
  rentals:async()=>{
   title.textContent="Ajukan & Kelola Sewa Rak";
@@ -105,7 +149,8 @@ const pages={
     {key:"start_date",label:"Mulai",render:r=>formatDate(r.start_date)},
     {key:"end_date",label:"Berakhir",render:r=>formatDate(r.end_date)},{key:"rental_fee",label:"Biaya",render:r=>fmt.format(r.rental_fee||0)},
     {key:"status",label:"Status",render:r=>status(r.status)},
-    {key:"rental_id",label:"Aksi",render:r=>r.status==="Pending"?`<button class="btn btn-danger" data-cancel-rental="${r.rental_id}">Batalkan</button>`:"-"}],
+    {key:"rental_id",label:"Aksi",render:r=>r.status==="Pending"?`<button class="btn btn-danger" data-cancel-rental="${r.rental_id}">Batalkan</button>`:
+     r.status==="Active"?`<button class="btn btn-cancel-rental" data-cancel-active-rental="${r.rental_id}">Ajukan Batal Sewa</button>`:"-"}],
     "Belum ada pengajuan sewa. Rak yang tersedia dapat diajukan melalui formulir di atas.");
   const form=document.getElementById("rentalForm");
   const estimate=()=>{
@@ -125,6 +170,11 @@ const pages={
    }catch(error){toast(error.message,"error");}
   };
   bind("[data-cancel-rental]",el=>api(`/tenant/rentals/${el.dataset.cancelRental}`,{method:"PUT",body:JSON.stringify({action:"cancel"})}).then(()=>toast("Pengajuan sewa dibatalkan.")));
+  bind("[data-cancel-active-rental]",async el=>{
+   if(!confirm("Yakin ingin membatalkan sewa rak ini sebelum masa berakhir? Biaya sewa tidak dapat dikembalikan dan seluruh sisa barang aktif di rak ini akan otomatis ditarik (status Returned)."))return;
+   await api(`/tenant/rentals/${el.dataset.cancelActiveRental}/cancel`,{method:"PUT"});
+   toast("Sewa rak dibatalkan dan sisa barang ditandai Returned.");
+  });
  },
  items:async()=>{
   title.textContent="Kelola Barang Titipan";

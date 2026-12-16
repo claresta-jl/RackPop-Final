@@ -5,6 +5,7 @@ const wrap=(fn)=>(req,res,next)=>fn(req,res).catch(next);
 
 module.exports={
  dashboard:wrap(async(req,res)=>res.json({success:true,data:await repo.dashboard(req.user.user_id)})),
+ dashboardOverview:wrap(async(req,res)=>res.json({success:true,data:await repo.dashboardOverview(req.user.user_id)})),
  catalog:wrap(async(req,res)=>res.json({success:true,data:await catalog.availableItems()})),
  checkout:wrap(async(req,res)=>{
    if(!Array.isArray(req.body.item_ids)||req.body.item_ids.length===0) throw new AppError("Keranjang tidak boleh kosong.");

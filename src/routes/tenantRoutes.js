@@ -9,6 +9,7 @@ router.get("/rentals/available-racks",c.availableRacks);
 router.get("/groups",c.groups);
 router.get("/rentals",c.rentals);
 router.post("/rentals",c.requestRental);
+router.put("/rentals/:id/cancel",c.cancelRental);
 router.put("/rentals/:id",c.updateRental);
 router.get("/items",c.items);
 router.post("/items",c.upsertItem);

@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#4F46E5">
   <title>RackPop - Manajemen Konsinyasi</title>
+  <link rel="icon" type="image/png" href="/images/logo.png">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
   <div id="app">
     <main class="auth-screen" id="authScreen">
       <section class="auth-card">
-        <div class="brand-mark">RP</div>
+        <img src="/images/logo.png" alt="Logo RackPop" class="auth-logo">
         <h1>RackPop</h1>
         <p class="muted">Sistem Konsinyasi & Sewa Rak</p>
         <div id="authForms">
@@ -37,7 +38,7 @@
 
     <div id="shell" class="hidden">
       <aside class="sidebar">
-        <div class="brand"><span class="brand-mark small">RP</span><strong>RackPop</strong></div>
+        <div class="brand"><img src="/images/logo.png" alt="Logo RackPop" class="sidebar-logo"></div>
         <nav id="mainNav" aria-label="Navigasi utama"></nav>
         <button class="logout-btn" id="logoutBtn">Keluar</button>
       </aside>
@@ -49,7 +50,7 @@
           </div>
           <div id="userBadge"></div>
         </header>
-        <section id="content" class="content"></section>
+        <section id="content" class="content" aria-label="Konten utama aplikasi"></section>
       </main>
     </div>
   </div>

@@ -1,4 +1,5 @@
 import {api,toast} from "./api.js";
+import {statusBadge,welcomeHeader} from "./ui.js";
 
 const nav=document.getElementById("mainNav"),content=document.getElementById("content"),title=document.getElementById("pageTitle");
 const fmt=new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR"});
@@ -19,7 +20,7 @@ function table(rows,columns,empty="Tidak ada data."){
  if(!rows?.length)return `<div class="card empty-state">${escapeHtml(empty)}</div>`;
  return `<div class="table-wrap"><table><thead><tr>${columns.map(c=>`<th>${c.label}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr>${columns.map(c=>`<td>${c.render?c.render(row):escapeHtml(row[c.key]??"")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
-function status(v){return `<span class="status ${escapeHtml(v)}">${escapeHtml(v)}</span>`}
+function status(v){return statusBadge(v)}
 async function summary(){
  const d=await api("/admin/dashboard");
  return cards([
@@ -70,20 +71,40 @@ function bind(selector,handler){
 function categoryOptions(selected=""){
  return categories.map(c=>`<option value="${c}" ${c===selected?"selected":""}>${c}</option>`).join("");
 }
-function renderDashboard(d){
- content.innerHTML=cards([
+function renderDashboard(d,pendingItems,pendingPayouts){
+ content.innerHTML=welcomeHeader("Admin",[
+  {label:"Verifikasi Barang",page:"items"},
+  {label:"Proses Payout",page:"payouts"}
+ ])+cards([
   {label:"Rak Terisi",value:d.occupied_racks??0},{label:"Rak Kosong",value:(d.total_racks??0)-(d.occupied_racks??0)},
   {label:"Barang Pending",value:d.pending_items??0},{label:"Payout Pending",value:d.pending_payouts??0},
   {label:"Komisi Toko",value:fmt.format(d.commission_income||0)}
- ])+`<h2>Peringatan Sewa Hampir Habis</h2>`+table(d.expiring||[],[
+ ])+`<div class="dashboard-grid">
+  <section class="dashboard-panel card"><div class="dashboard-panel-heading"><div><p class="panel-kicker">Perlu ditinjau</p><h2>Antrean Verifikasi Barang</h2></div><span class="panel-count">${pendingItems.length}</span></div>`+
+  table(pendingItems.slice(0,5),[{key:"item_name",label:"Barang"},{key:"rack_code",label:"Rak"},
+   {key:"category",label:"Kategori"},{key:"status",label:"Status",render:r=>status(r.status)}],
+   "Tidak ada barang yang menunggu verifikasi.")+`</section>
+  <section class="dashboard-panel card"><div class="dashboard-panel-heading"><div><p class="panel-kicker">Perlu diproses</p><h2>Antrean Payout Tenant</h2></div><span class="panel-count">${pendingPayouts.length}</span></div>`+
+  table(pendingPayouts.slice(0,5),[{key:"store_name",label:"Toko"},{key:"item_name",label:"Barang"},
+   {key:"amount",label:"Nominal",render:r=>fmt.format(r.amount??r.tenant_earning??0)},
+   {key:"status",label:"Status",render:r=>status(r.status)}],
+   "Tidak ada payout yang menunggu.")+`</section>
+ </div><section class="dashboard-panel card"><div class="dashboard-panel-heading"><div><p class="panel-kicker">Kontrak</p><h2>Peringatan Sewa Hampir Habis</h2></div></div>`+
+ table(d.expiring||[],[
   {key:"rack_code",label:"Kode Rak"},{key:"tenant_name",label:"Tenant"},{key:"end_date",label:"Berakhir",render:r=>formatDate(r.end_date)},
   {key:"remaining_days",label:"Sisa Hari",render:r=>`${escapeHtml(r.remaining_days)} hari`}
- ]);
+ ])+`</section>`;
+ content.querySelectorAll("[data-dashboard-page]").forEach(button=>{
+  button.onclick=()=>load(button.dataset.dashboardPage);
+ });
 }
 const pages={
  dashboard:async()=>{
   title.textContent="Dashboard Admin";
-  renderDashboard(await api("/admin/dashboard"));
+  const [data,pendingItems,pendingPayouts]=await Promise.all([
+   api("/admin/dashboard"),api("/admin/items?status=Pending"),api("/admin/payouts?status=Pending")
+  ]);
+  renderDashboard(data,pendingItems,pendingPayouts);
  },
  users:async()=>{
   title.textContent="Kelola Pengguna";
@@ -160,9 +181,15 @@ const pages={
    {key:"end_date",label:"Berakhir",render:r=>formatDate(r.end_date)},
    {key:"rental_fee",label:"Biaya",render:r=>fmt.format(r.rental_fee||0)},
    {key:"status",label:"Status",render:r=>status(r.status)},
-   {key:"rental_id",label:"Aksi",render:r=>r.status==="Pending"?`<div class="actions"><button class="btn btn-success" data-rental-approve="${r.rental_id}">Setujui</button><button class="btn btn-danger" data-rental-reject="${r.rental_id}">Tolak</button></div>`:"-" }]);
+   {key:"rental_id",label:"Aksi",render:r=>r.status==="Pending"?`<div class="actions"><button class="btn btn-success" data-rental-approve="${r.rental_id}">Setujui</button><button class="btn btn-danger" data-rental-reject="${r.rental_id}">Tolak</button></div>`:
+    r.status==="Active"?`<button class="btn btn-cancel-rental" data-rental-cancel="${r.rental_id}">Batalkan Sewa</button>`:"-" }]);
   bind("[data-rental-approve]",el=>api(`/admin/rentals/${el.dataset.rentalApprove}/status`,{method:"PUT",body:JSON.stringify({status:"Active"})}).then(()=>toast("Sewa disetujui.")));
   bind("[data-rental-reject]",el=>api(`/admin/rentals/${el.dataset.rentalReject}/status`,{method:"PUT",body:JSON.stringify({status:"Cancelled"})}).then(()=>toast("Pengajuan sewa ditolak.")));
+  bind("[data-rental-cancel]",async el=>{
+   if(!confirm("Yakin ingin membatalkan sewa rak ini sebelum masa berakhir? Biaya sewa tidak dapat dikembalikan dan seluruh sisa barang aktif di rak ini akan otomatis ditarik (status Returned)."))return;
+   await api(`/admin/rentals/${el.dataset.rentalCancel}/cancel`,{method:"PUT"});
+   toast("Sewa rak dibatalkan dan sisa barang ditandai Returned.");
+  });
  },
  items:async()=>{
   title.textContent="Verifikasi & Pengembalian Barang";

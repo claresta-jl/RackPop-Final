@@ -20,6 +20,7 @@ router.put("/groups/:id", c.upsertGroup);
 router.delete("/groups/:id", c.deleteGroup);
 router.get("/rentals/available-racks", c.availableRacks);
 router.get("/rentals", c.rentals);
+router.put("/rentals/:rentalId/cancel", c.cancelRental);
 router.put("/rentals/:id/status", c.updateRental);
 router.get("/items", c.items);
 router.get("/items/pending", c.pendingItems);

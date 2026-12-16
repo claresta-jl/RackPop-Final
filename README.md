@@ -58,6 +58,8 @@ Backend wajib memanggil objek database existing:
 - Stored procedures: checkout POS, payout, persetujuan/retur barang.
 - Trigger: perubahan status barang/saldo saat penjualan dan pencairan.
 
+Pembatalan kontrak aktif memindahkan barang `Active`/`Pending` ke status `Returned` agar kompatibel dengan constraint status `tbItems` yang tersedia; skema database tidak perlu diubah.
+
 Untuk database baru yang telah memiliki objek tersebut, [database/seed.sql](database/seed.sql) tetap tersedia sebagai DML seed legacy.
 
 ## Menjalankan
@@ -73,9 +75,9 @@ Buka `http://localhost:3000`.
 - F1/F15: autentikasi, registrasi tenant, dan profil.
 - F2: dashboard Admin, Kasir, dan Tenant.
 - F3/F4: pengguna, rak, dan grup.
-- F5: sewa/monitoring rak.
+- F5: sewa/monitoring rak dan pembatalan kontrak aktif oleh Admin atau Tenant.
 - F6-F8: barang titipan, approval, dan pengembalian.
-- F9-F10: POS dan riwayat struk.
+- F9-F10: POS dan riwayat struk thermal 80 mm.
 - F11-F12: dompet, payout, approval pencairan.
 - F13-F14: laporan Tenant dan toko.
 
